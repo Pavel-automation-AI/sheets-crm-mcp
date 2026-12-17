@@ -1,5 +1,6 @@
 // Доступ к одной Google Таблице от имени служебного аккаунта («робота»).
-// Здесь только ЧТЕНИЕ. Функций удаления или изменения существующих строк нет.
+// Умеет только ЧИТАТЬ строки и ДОБАВЛЯТЬ новую в конец.
+// Функций удаления или изменения существующих строк нет.
 
 import { SignJWT, importPKCS8 } from "jose";
 
@@ -92,6 +93,27 @@ export async function readContactRows(cfg: SheetConfig): Promise<string[][]> {
 	}
 	const data = (await res.json()) as { values?: string[][] };
 	return data.values ?? [];
+}
+
+/**
+ * Добавляет одну строку в конец листа.
+ * RAW = значения пишутся как простой текст: таблица НИКОГДА не выполнит их как формулу.
+ */
+export async function appendContactRow(cfg: SheetConfig, row: string[]): Promise<void> {
+	const token = await getAccessToken(cfg);
+	const range = encodeURIComponent(sheetRange(cfg.sheetName, `A:${LAST_COLUMN}`));
+	const url =
+		`${SHEETS_API}/${encodeURIComponent(cfg.spreadsheetId)}/values/${range}:append` +
+		`?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
+
+	const res = await fetch(url, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+		body: JSON.stringify({ majorDimension: "ROWS", values: [row] }),
+	});
+	if (!res.ok) {
+		throw new Error(explainSheetsError(res.status, cfg, await res.text()));
+	}
 }
 
 /** Переводит частые ошибки Google на понятный язык. */

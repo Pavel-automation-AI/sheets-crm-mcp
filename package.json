@@ -6,7 +6,8 @@
 	"scripts": {
 		"dev": "wrangler dev",
 		"setup-local": "node scripts/make-dev-vars.mjs",
-		"type-check": "tsc --noEmit"
+		"type-check": "tsc --noEmit",
+		"test": "node --test test/*.test.ts"
 	},
 	"dependencies": {
 		"@modelcontextprotocol/server": "2.3.1",
