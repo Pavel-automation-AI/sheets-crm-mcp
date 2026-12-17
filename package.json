@@ -1,0 +1,26 @@
+{
+	"name": "sheets-crm-mcp",
+	"version": "0.1.0",
+	"private": true,
+	"description": "MCP-сервер для claude.ai: Google Таблица как простая CRM",
+	"scripts": {
+		"dev": "wrangler dev",
+		"setup-local": "node scripts/make-dev-vars.mjs",
+		"type-check": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/server": "2.3.1",
+		"agents": "^0.29.0",
+		"jose": "^6.0.0",
+		"zod": "^4.4.3"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^4.20260628.1",
+		"typescript": "6.0.3",
+		"wrangler": "^4.105.0"
+	},
+	"allowScripts": {
+		"workerd@1.20261210.1": true,
+		"esbuild@0.28.2": true
+	}
+}

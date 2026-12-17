@@ -1,0 +1,20 @@
+/**
+ * Настройки Cloudflare. Здесь НЕТ секретов.
+ * Секреты (ключ Google, ID таблицы) задаются отдельно:
+ *  - на компьютере: в файле .dev.vars (он не попадает в git);
+ *  - на Cloudflare: командой `npx wrangler secret put ...` (шаг 4).
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "sheets-crm-mcp",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-07-02",
+	"compatibility_flags": ["nodejs_compat"],
+	"vars": {
+		// Название листа (вкладки внизу таблицы), где лежат контакты.
+		"SHEET_NAME": "Контакты"
+	},
+	"observability": {
+		"enabled": true
+	}
+}

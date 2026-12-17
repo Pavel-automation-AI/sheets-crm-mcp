@@ -1,0 +1,15 @@
+# Секреты: никогда не сохранять в git
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
+key*.json
+
+# Служебные папки
+node_modules/
+.wrangler/
+dist/
