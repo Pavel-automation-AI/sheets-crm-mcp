@@ -1,4 +1,4 @@
-// Автотесты входа: кого пускаем в CRM. Запуск: npm test
+// Automated sign-in tests: who is let into the CRM. Run: npm test
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,79 +22,79 @@ const GOOD = {
 	email_verified: true,
 };
 
-// ---------- Список разрешённых адресов ----------
+// ---------- List of allowed addresses ----------
 
-test("список адресов: запятые, пробелы, регистр", () => {
+test("address list: commas, spaces, case", () => {
 	assert.deepEqual(parseAllowedEmails(" A@x.com, b@y.com;c@z.com\n"), ["a@x.com", "b@y.com", "c@z.com"]);
 });
 
-test("пустой список — никого не пускаем", () => {
+test("an empty list lets nobody in", () => {
 	assert.deepEqual(parseAllowedEmails(undefined), []);
 	assert.equal(isEmailAllowed("a@x.com", parseAllowedEmails("")), false);
 });
 
-test("адрес из списка пускаем, без учёта регистра", () => {
+test("an address on the list gets in, ignoring case", () => {
 	assert.equal(isEmailAllowed("PAVEL@example.com", ["pavel@example.com"]), true);
 });
 
-test("чужой адрес не пускаем", () => {
+test("an address not on the list is refused", () => {
 	assert.equal(isEmailAllowed("stranger@example.com", ["pavel@example.com"]), false);
 });
 
-test("похожий адрес не считается тем же", () => {
+test("a look-alike address is not the same address", () => {
 	const allowed = ["pavel@example.com"];
 	assert.equal(isEmailAllowed("pavel@example.com.evil.com", allowed), false);
 	assert.equal(isEmailAllowed("xpavel@example.com", allowed), false);
 });
 
-test("без адреса не пускаем", () => {
+test("no address, no entry", () => {
 	assert.equal(isEmailAllowed(undefined, ["pavel@example.com"]), false);
 	assert.equal(isEmailAllowed("", ["pavel@example.com"]), false);
 });
 
-// ---------- Данные от Google ----------
+// ---------- Data from Google ----------
 
-test("правильный токен Google принимается, почта приводится к маленьким буквам", () => {
+test("a valid Google token is accepted and the email is lower-cased", () => {
 	assert.deepEqual(checkGoogleClaims(GOOD, CLIENT_ID, NOW), { ok: true, email: "pavel@example.com", userId: "1098765" });
 });
 
-test("старый вариант iss тоже принимается", () => {
+test("the legacy iss value is accepted too", () => {
 	assert.ok(checkGoogleClaims({ ...GOOD, iss: "accounts.google.com" }, CLIENT_ID, NOW).ok);
 });
 
 const BAD: [string, Record<string, unknown>][] = [
-	["выдан не Google", { ...GOOD, iss: "https://evil.example" }],
-	["выдан другому приложению", { ...GOOD, aud: "other.apps.googleusercontent.com" }],
-	["просрочен", { ...GOOD, exp: NOW - 1 }],
-	["без срока", { ...GOOD, exp: undefined }],
-	["без ID пользователя", { ...GOOD, sub: "" }],
-	["без почты", { ...GOOD, email: undefined }],
-	["почта не подтверждена", { ...GOOD, email_verified: false }],
-	["почта подтверждена строкой, а не true", { ...GOOD, email_verified: "true" }],
+	["not issued by Google", { ...GOOD, iss: "https://evil.example" }],
+	["issued to another app", { ...GOOD, aud: "other.apps.googleusercontent.com" }],
+	["expired", { ...GOOD, exp: NOW - 1 }],
+	["no expiry", { ...GOOD, exp: undefined }],
+	["no user ID", { ...GOOD, sub: "" }],
+	["no email", { ...GOOD, email: undefined }],
+	["email not verified", { ...GOOD, email_verified: false }],
+	['email_verified is the string "true", not true', { ...GOOD, email_verified: "true" }],
 ];
 
 for (const [why, claims] of BAD) {
-	test(`токен отклоняется: ${why}`, () => {
+	test(`token rejected: ${why}`, () => {
 		assert.equal(checkGoogleClaims(claims, CLIENT_ID, NOW).ok, false);
 	});
 }
 
-test("достаёт данные из ID-токена (в том числе русские буквы)", () => {
-	const payload = Buffer.from(JSON.stringify({ email: "a@b.com", name: "Павел" })).toString("base64url");
-	assert.deepEqual(decodeJwtPayload(`xx.${payload}.yy`), { email: "a@b.com", name: "Павел" });
+test("reads the ID token payload (including non-Latin letters)", () => {
+	const payload = Buffer.from(JSON.stringify({ email: "a@b.com", name: "José Müller" })).toString("base64url");
+	assert.deepEqual(decodeJwtPayload(`xx.${payload}.yy`), { email: "a@b.com", name: "José Müller" });
 });
 
-test("токен непонятного вида — ошибка", () => {
+test("a malformed token is an error", () => {
 	assert.throws(() => decodeJwtPayload("not-a-token"));
 });
 
-// ---------- Безопасность страниц ----------
+// ---------- Page safety ----------
 
-test("название приложения не может вставить на страницу свой код", () => {
+test("an app name cannot inject its own code into the page", () => {
 	assert.equal(escapeHtml(`<script>alert("x")</script>&'`), "&#60;script&#62;alert(&#34;x&#34;)&#60;/script&#62;&#38;&#39;");
 });
 
-test("PKCE: отпечаток по стандарту (пример из RFC 7636)", async () => {
+test("PKCE: challenge matches the standard (RFC 7636 example)", async () => {
 	assert.equal(
 		await pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
 		"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",

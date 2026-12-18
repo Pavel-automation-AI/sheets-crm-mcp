@@ -1,4 +1,4 @@
-# Секреты: никогда не сохранять в git
+# Secrets: never commit to git
 .dev.vars
 .dev.vars.*
 .env
@@ -9,7 +9,7 @@
 *credentials*.json
 key*.json
 
-# Служебные папки
+# Generated folders
 node_modules/
 .wrangler/
 dist/

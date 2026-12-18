@@ -1,25 +1,25 @@
-// Настройки пропусков, которые сервер выдаёт claude.ai.
-// Вынесены отдельно, чтобы автотесты проверяли ровно те же правила, что работают на сервере.
+// Settings for the passes the server gives claude.ai.
+// Kept separate so automated tests check exactly the rules that run on the server.
 
 import { OAuthError, type OAuthProviderOptions } from "@cloudflare/workers-oauth-provider";
 import { isEmailAllowed, parseAllowedEmails } from "./access";
 
-/** Пропуск на запросы: 1 час. Потом claude.ai сам получает новый (продлевает). */
+/** Request pass: 1 hour. After that claude.ai gets a new one (renews it) by itself. */
 export const ACCESS_TOKEN_TTL = 60 * 60;
 
-/** Вход живёт, пока им пользуются: 30 дней с последнего продления. */
+/** The sign-in lives as long as it is used: 30 days from the last renewal. */
 export const REFRESH_TOKEN_IDLE_TTL = 30 * 24 * 60 * 60;
 
-/** Можно ли продлить вход: почта всё ещё в списке ALLOWED_EMAILS. */
+/** Whether the sign-in can be renewed: the address is still in ALLOWED_EMAILS. */
 export function canRenew(props: { email?: unknown } | undefined, allowedEmails: string | undefined): boolean {
 	const email = typeof props?.email === "string" ? props.email : undefined;
 	return isEmailAllowed(email, parseAllowedEmails(allowedEmails));
 }
 
 /**
- * Вызывается при каждой выдаче пропуска. При продлении заново сверяем почту со списком.
- * Если почту убрали — ошибка invalid_grant: библиотека отзывает вход целиком,
- * и claude.ai придётся подключаться заново (а войти уже не получится).
+ * Called every time a pass is issued. On renewal, the address is checked against the list again.
+ * If it has been removed: invalid_grant, so the library revokes the whole sign-in and
+ * claude.ai has to connect again (and signing in will no longer work).
  */
 export const tokenExchangeCallback: NonNullable<OAuthProviderOptions<Env>["tokenExchangeCallback"]> = ({
 	grantType,
@@ -28,7 +28,7 @@ export const tokenExchangeCallback: NonNullable<OAuthProviderOptions<Env>["token
 }) => {
 	if (grantType !== "refresh_token") return;
 	if (!canRenew(props, env.ALLOWED_EMAILS)) {
-		throw new OAuthError("invalid_grant", { description: "Доступ к CRM для этой почты закрыт" });
+		throw new OAuthError("invalid_grant", { description: "CRM access for this email address has been removed" });
 	}
 };
 

@@ -23,7 +23,7 @@ Before adding a contact, the server checks that:
 
 ## The sheet
 
-The tab is called **«Контакты»** by default (change it with `SHEET_NAME`, see "Settings").
+The tab is called **Contacts** by default (change it with `SHEET_NAME`, see "Settings").
 Row 1 holds the headers; data starts at row 2:
 
 | A    | B     | C     | D       | E    | F          |
@@ -87,7 +87,7 @@ They are not in the code or in git.
 | `GOOGLE_OAUTH_CLIENT_SECRET` | "Sign in with Google": the Client secret from Google Cloud. Secret.        |
 | `ALLOWED_EMAILS`             | Who may sign in: Google addresses, separated by commas. Secret.            |
 | `PUBLIC_URL`                 | The server's address, without a trailing `/`. In `wrangler.jsonc`.         |
-| `SHEET_NAME`                 | The name of the tab with contacts (default «Контакты»). In `wrangler.jsonc`. |
+| `SHEET_NAME`                 | The name of the tab with contacts (default `Contacts`). In `wrangler.jsonc`. |
 
 Upload the secrets to Cloudflare with `npx wrangler secret put <NAME>` (or `npx wrangler secret bulk`).
 To deploy your own copy, change `PUBLIC_URL` in `wrangler.jsonc` to your server's address, and add

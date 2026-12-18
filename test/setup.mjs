@@ -1,6 +1,6 @@
-// Подготовка автотестов: позволяет запускать код сервера в обычном Node.js.
-//  - «cloudflare:workers» (есть только на Cloudflare) подменяется простой заглушкой;
-//  - импорты без расширения («./access») находят файлы .ts.
+// Test setup: lets the server code run in plain Node.js.
+//  - "cloudflare:workers" (only available on Cloudflare) is replaced with a simple stub;
+//  - imports without an extension ("./access") resolve to .ts files.
 
 import { registerHooks } from "node:module";
 

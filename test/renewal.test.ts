@@ -1,6 +1,6 @@
-// Автотест продления входа на настоящей библиотеке OAuth с нашими настройками.
-// Проверяет: пока почта в ALLOWED_EMAILS — вход продлевается; убрали почту —
-// следующее продление не проходит, и вход отозван насовсем.
+// Sign-in renewal test, run against the real OAuth library with our settings.
+// Checks: while the address is in ALLOWED_EMAILS, the sign-in renews; once it is removed,
+// the next renewal fails and the sign-in is revoked for good.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ const BASE = "https://crm.example.com";
 const REDIRECT = "https://client.example.com/cb";
 const EMAIL = "pavel@example.com";
 
-/** Хранилище KV в памяти вместо настоящего Cloudflare KV. */
+/** In-memory KV instead of the real Cloudflare KV. */
 function memoryKV() {
 	const data = new Map<string, string>();
 	return {
@@ -35,7 +35,7 @@ function memoryKV() {
 	};
 }
 
-/** Собирает сервер с нашими настройками. Вход через Google заменён: сразу «входит» EMAIL. */
+/** Builds the server with our settings. Google sign-in is replaced: EMAIL is "signed in" right away. */
 function makeServer() {
 	const env: Record<string, unknown> = { ALLOWED_EMAILS: EMAIL, OAUTH_KV: memoryKV() };
 	const provider = new OAuthProvider(
@@ -87,7 +87,7 @@ async function signIn(call: ReturnType<typeof makeServer>["call"]) {
 			}),
 	);
 	const code = new URL(authorize.headers.get("location")!).searchParams.get("code")!;
-	assert.ok(code, "сервер должен выдать код входа");
+	assert.ok(code, "the server must issue a sign-in code");
 
 	const tokens = await tokenRequest(call, {
 		grant_type: "authorization_code",
@@ -112,9 +112,9 @@ async function tokenRequest(call: ReturnType<typeof makeServer>["call"], params:
 const useMcp = (call: ReturnType<typeof makeServer>["call"], token: string) =>
 	call("/mcp", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" });
 
-// ---------- Правило продления ----------
+// ---------- Renewal rule ----------
 
-test("продлевать можно только почту из списка", () => {
+test("only an address on the list can be renewed", () => {
 	assert.equal(canRenew({ email: "Pavel@Example.com" }, "pavel@example.com, anna@x.com"), true);
 	assert.equal(canRenew({ email: "pavel@example.com" }, "anna@x.com"), false);
 	assert.equal(canRenew({ email: "pavel@example.com" }, ""), false);
@@ -122,14 +122,14 @@ test("продлевать можно только почту из списка"
 	assert.equal(canRenew(undefined, "pavel@example.com"), false);
 });
 
-test("сроки: пропуск на запросы 1 час, вход живёт 30 дней с последнего продления", () => {
+test("lifetimes: request pass 1 hour, sign-in 30 days from the last renewal", () => {
 	assert.equal(ACCESS_TOKEN_TTL, 3600);
 	assert.equal(REFRESH_TOKEN_IDLE_TTL, 30 * 24 * 3600);
 });
 
-// ---------- Вся цепочка на настоящей библиотеке ----------
+// ---------- The whole flow on the real library ----------
 
-test("пока почта в списке, вход продлевается снова и снова", async () => {
+test("while the address is on the list, the sign-in renews again and again", async () => {
 	const { call } = makeServer();
 	const first = await signIn(call);
 	assert.equal(first.expires_in, 3600);
@@ -138,13 +138,13 @@ test("пока почта в списке, вход продлевается с�
 	let refresh = first.refresh_token;
 	for (let i = 0; i < 3; i++) {
 		const renewed = await tokenRequest(call, { grant_type: "refresh_token", refresh_token: refresh, client_id: first.client_id });
-		assert.equal(renewed.status, 200, `продление №${i + 1}`);
+		assert.equal(renewed.status, 200, `renewal #${i + 1}`);
 		refresh = renewed.body.refresh_token as string;
 		assert.equal((await useMcp(call, renewed.body.access_token as string)).status, 200);
 	}
 });
 
-test("почту убрали из списка — следующее продление не проходит, и вход отозван насовсем", async () => {
+test("address removed from the list: the next renewal fails and the sign-in is revoked for good", async () => {
 	const { env, call } = makeServer();
 	const first = await signIn(call);
 
@@ -154,9 +154,9 @@ test("почту убрали из списка — следующее прод�
 	assert.equal(renewed.status, 400);
 	assert.equal(renewed.body.error, "invalid_grant");
 
-	// Вход отозван целиком: даже если почту вернуть, старый ключ продления уже не работает.
+	// The whole sign-in is revoked: even if the address is put back, the old refresh token no longer works.
 	env.ALLOWED_EMAILS = EMAIL;
 	const again = await tokenRequest(call, { grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: first.client_id });
 	assert.equal(again.status, 400);
-	assert.equal((await useMcp(call, first.access_token)).status, 401, "и действующий часовой пропуск тоже отозван");
+	assert.equal((await useMcp(call, first.access_token)).status, 401, "and the current one-hour pass is revoked too");
 });

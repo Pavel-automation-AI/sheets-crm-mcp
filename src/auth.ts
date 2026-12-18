@@ -1,10 +1,10 @@
-// Вход в CRM через Google.
+// Signing in to the CRM with Google.
 //
-// Как это работает, когда claude.ai подключается к серверу:
-//  1. claude.ai открывает /authorize → мы показываем страницу «Разрешить доступ?».
-//  2. Человек нажимает «Разрешить» → отправляем его на вход в Google.
-//  3. Google возвращает его на /callback → проверяем, что почта есть в списке ALLOWED_EMAILS.
-//  4. Если да — выдаём claude.ai пропуск. Если нет — отказ.
+// What happens when claude.ai connects to the server:
+//  1. claude.ai opens /authorize → we show an "Allow access?" page.
+//  2. The person clicks "Allow" → we send them to Google sign-in.
+//  3. Google sends them back to /callback → we check that the address is in ALLOWED_EMAILS.
+//  4. If it is, claude.ai gets a pass. If not, access is denied.
 
 import {
 	AuthorizationError,
@@ -24,7 +24,7 @@ import {
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
-/** Что сервер помнит о вошедшем человеке (хранится зашифрованным). */
+/** What the server remembers about the signed-in person (stored encrypted). */
 export interface AuthProps extends Record<string, unknown> {
 	email: string;
 }
@@ -38,25 +38,25 @@ function callbackUrl(env: Env): string {
 }
 
 export function publicUrl(env: Env): string {
-	if (!env.PUBLIC_URL) throw new Error("Не задана настройка PUBLIC_URL");
+	if (!env.PUBLIC_URL) throw new Error("PUBLIC_URL is not set");
 	return env.PUBLIC_URL.replace(/\/+$/, "");
 }
 
 function checkAuthConfig(env: Env): void {
-	if (!env.GOOGLE_OAUTH_CLIENT_ID) throw new Error("Не задан секрет GOOGLE_OAUTH_CLIENT_ID");
-	if (!env.GOOGLE_OAUTH_CLIENT_SECRET) throw new Error("Не задан секрет GOOGLE_OAUTH_CLIENT_SECRET");
+	if (!env.GOOGLE_OAUTH_CLIENT_ID) throw new Error("The GOOGLE_OAUTH_CLIENT_ID secret is not set");
+	if (!env.GOOGLE_OAUTH_CLIENT_SECRET) throw new Error("The GOOGLE_OAUTH_CLIENT_SECRET secret is not set");
 	if (parseAllowedEmails(env.ALLOWED_EMAILS).length === 0) {
-		throw new Error("Не задан список ALLOWED_EMAILS: некого пускать в CRM");
+		throw new Error("ALLOWED_EMAILS is not set: nobody can be let into the CRM");
 	}
 }
 
-// ---------- Страницы ----------
+// ---------- Pages ----------
 
 function page(title: string, body: string, status = 200, headers = new Headers()): Response {
 	headers.set("Content-Type", "text/html; charset=utf-8");
 	headers.set("Cache-Control", "no-store");
 	const html = `<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>
  body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color:#222}
@@ -75,28 +75,28 @@ function messagePage(title: string, text: string, status: number): Response {
 
 function consentPage(d: ConsentDescription, handle: string, headers: Headers): Response {
 	const who = d.clientDomain
-		? `Приложение с сайта <strong>${escapeHtml(d.clientDomain)}</strong>.`
-		: "Приложение зарегистрировалось само, его название не проверено.";
+		? `An app from <strong>${escapeHtml(d.clientDomain)}</strong>.`
+		: "This app registered itself; its name is not verified.";
 	const loopback = d.redirectIsLoopback
-		? `<p class="warn">Доступ будет отправлен программе <strong>на этом компьютере</strong>. Продолжайте, только если вы сами только что начали подключение.</p>`
+		? `<p class="warn">Access will be sent to a program <strong>on this computer</strong>. Continue only if you have just started connecting it yourself.</p>`
 		: "";
 	return page(
-		"Доступ к CRM",
-		`<h1>Разрешить «${escapeHtml(d.clientName)}» доступ к CRM?</h1>
-<p>${who} Доступ будет передан на <strong>${escapeHtml(d.redirectHost)}</strong>.</p>
+		"CRM access",
+		`<h1>Allow "${escapeHtml(d.clientName)}" to access the CRM?</h1>
+<p>${who} Access will be sent to <strong>${escapeHtml(d.redirectHost)}</strong>.</p>
 ${loopback}
-<p>Приложение сможет искать и добавлять контакты в таблице. Дальше нужно будет войти через Google.</p>
+<p>The app will be able to search and add contacts in the sheet. Next, you will sign in with Google.</p>
 <form method="post">
  <input type="hidden" name="handle" value="${escapeHtml(handle)}">
- <button class="main" name="decision" value="approve">Разрешить и войти через Google</button>
- <button name="decision" value="deny">Отказать</button>
+ <button class="main" name="decision" value="approve">Allow and sign in with Google</button>
+ <button name="decision" value="deny">Deny</button>
 </form>`,
 		200,
 		headers,
 	);
 }
 
-// ---------- Шаги входа ----------
+// ---------- Sign-in steps ----------
 
 async function showConsent(request: Request, env: Env): Promise<Response> {
 	const oauth = env.OAUTH_PROVIDER;
@@ -149,9 +149,9 @@ async function handleGoogleCallback(request: Request, env: Env): Promise<Respons
 		return new Response(null, { status: 302, headers });
 	};
 
-	if (params.get("error") || !params.get("code")) return deny("Вход через Google отменён");
+	if (params.get("error") || !params.get("code")) return deny("Google sign-in was cancelled");
 
-	// Меняем код от Google на данные о человеке.
+	// Exchange Google's code for the person's details.
 	const res = await fetch(GOOGLE_TOKEN_URL, {
 		method: "POST",
 		headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -166,19 +166,19 @@ async function handleGoogleCallback(request: Request, env: Env): Promise<Respons
 	});
 	if (!res.ok) {
 		console.error("Google token exchange failed:", res.status, (await res.text()).slice(0, 300));
-		return messagePage("Не получилось войти", "Google не подтвердил вход. Попробуйте подключиться заново.", 502);
+		return messagePage("Sign-in failed", "Google did not confirm the sign-in. Please try connecting again.", 502);
 	}
 	const { id_token } = (await res.json()) as { id_token?: string };
-	if (!id_token) return messagePage("Не получилось войти", "Google не прислал данные о пользователе.", 502);
+	if (!id_token) return messagePage("Sign-in failed", "Google did not send the user's details.", 502);
 
 	const who = checkGoogleClaims(decodeJwtPayload(id_token), env.GOOGLE_OAUTH_CLIENT_ID, Math.floor(Date.now() / 1000));
 	if (!who.ok) {
 		console.warn("Google sign-in rejected:", who.reason);
-		return deny(`Вход отклонён: ${who.reason}`);
+		return deny(`Sign-in rejected: ${who.reason}`);
 	}
 	if (!isEmailAllowed(who.email, parseAllowedEmails(env.ALLOWED_EMAILS))) {
 		console.warn("Sign-in from an email not on the list:", who.email);
-		return deny(`У адреса ${who.email} нет доступа к этой CRM`);
+		return deny(`${who.email} does not have access to this CRM`);
 	}
 
 	const { redirectTo } = await oauth.completeAuthorization({
@@ -192,7 +192,7 @@ async function handleGoogleCallback(request: Request, env: Env): Promise<Respons
 	return new Response(null, { status: 302, headers });
 }
 
-// ---------- Маршруты ----------
+// ---------- Routes ----------
 
 export const authHandler: ExportedHandler<Env> = {
 	async fetch(request, env) {
@@ -203,21 +203,21 @@ export const authHandler: ExportedHandler<Env> = {
 			if (pathname === "/authorize" && request.method === "POST") return await handleConsentAnswer(request, env);
 			if (pathname === "/callback" && request.method === "GET") return await handleGoogleCallback(request, env);
 			if (pathname === "/") {
-				return new Response("Sheets CRM MCP: сервер работает. Подключение: /mcp", {
+				return new Response("Sheets CRM MCP: the server is running. Connect at /mcp", {
 					headers: { "content-type": "text/plain; charset=utf-8" },
 				});
 			}
-			return new Response("Не найдено", { status: 404 });
+			return new Response("Not found", { status: 404 });
 		} catch (error) {
 			if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
 			if (error instanceof AuthorizationError) {
-				return messagePage("Не получилось", `${error.description} Попробуйте подключиться заново.`, 400);
+				return messagePage("Something went wrong", `${error.description} Please try connecting again.`, 400);
 			}
 			if (error instanceof CimdFetchError) {
-				return messagePage("Не получилось", "Не удалось проверить приложение, которое просит доступ.", 400);
+				return messagePage("Something went wrong", "Could not verify the app that is asking for access.", 400);
 			}
 			console.error("auth error:", error);
-			return messagePage("Ошибка сервера", error instanceof Error ? error.message : "Неизвестная ошибка", 500);
+			return messagePage("Server error", error instanceof Error ? error.message : "Unknown error", 500);
 		}
 	},
 };

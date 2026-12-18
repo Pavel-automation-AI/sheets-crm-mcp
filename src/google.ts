@@ -1,6 +1,6 @@
-// Доступ к одной Google Таблице от имени служебного аккаунта («робота»).
-// Умеет только ЧИТАТЬ строки и ДОБАВЛЯТЬ новую в конец.
-// Функций удаления или изменения существующих строк нет.
+// Access to one Google Sheet on behalf of a service account (the "robot").
+// It can only READ rows and APPEND a new row at the end.
+// There are no functions that delete or change existing rows.
 
 import { SignJWT, importPKCS8 } from "jose";
 
@@ -8,7 +8,7 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets";
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 
-/** Сколько колонок читаем: A..F = Имя, Email, Телефон, Компания, Заметка, Дата добавления. */
+/** Columns read: A..F = Name, Email, Phone, Company, Note, Date added. */
 export const LAST_COLUMN = "F";
 
 export interface SheetConfig {
@@ -18,20 +18,20 @@ export interface SheetConfig {
 	privateKey: string;
 }
 
-/** Достаёт и проверяет настройки. Если чего-то нет — понятная ошибка. */
+/** Reads and validates the settings. Anything missing gives a clear error. */
 export function loadConfig(env: Env): SheetConfig {
-	if (!env.GOOGLE_SERVICE_ACCOUNT_KEY) throw new Error("Не задан секрет GOOGLE_SERVICE_ACCOUNT_KEY");
-	if (!env.SPREADSHEET_ID) throw new Error("Не задан секрет SPREADSHEET_ID");
-	if (!env.SHEET_NAME) throw new Error("Не задана настройка SHEET_NAME");
+	if (!env.GOOGLE_SERVICE_ACCOUNT_KEY) throw new Error("The GOOGLE_SERVICE_ACCOUNT_KEY secret is not set");
+	if (!env.SPREADSHEET_ID) throw new Error("The SPREADSHEET_ID secret is not set");
+	if (!env.SHEET_NAME) throw new Error("The SHEET_NAME setting is not set");
 
 	let key: { client_email?: unknown; private_key?: unknown };
 	try {
 		key = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_KEY);
 	} catch {
-		throw new Error("GOOGLE_SERVICE_ACCOUNT_KEY не похож на JSON-ключ Google");
+		throw new Error("GOOGLE_SERVICE_ACCOUNT_KEY does not look like a Google JSON key");
 	}
 	if (typeof key.client_email !== "string" || typeof key.private_key !== "string") {
-		throw new Error("В ключе Google нет client_email или private_key");
+		throw new Error("The Google key has no client_email or private_key");
 	}
 
 	return {
@@ -42,7 +42,7 @@ export function loadConfig(env: Env): SheetConfig {
 	};
 }
 
-// Пропуск от Google живёт час. Храним его, чтобы не просить новый на каждый запрос.
+// A Google access token lives for an hour. Keep it so we don't request a new one on every call.
 let cachedToken: { email: string; token: string; expiresAt: number } | undefined;
 
 async function getAccessToken(cfg: SheetConfig): Promise<string> {
@@ -69,19 +69,19 @@ async function getAccessToken(cfg: SheetConfig): Promise<string> {
 		}),
 	});
 	if (!res.ok) {
-		throw new Error(`Google не выдал доступ (код ${res.status}): ${(await res.text()).slice(0, 300)}`);
+		throw new Error(`Google refused access (code ${res.status}): ${(await res.text()).slice(0, 300)}`);
 	}
 	const data = (await res.json()) as { access_token: string; expires_in: number };
 	cachedToken = { email: cfg.clientEmail, token: data.access_token, expiresAt: now + data.expires_in };
 	return data.access_token;
 }
 
-/** Имя листа в кавычках, чтобы работали пробелы и русские буквы. */
+/** The tab name in quotes, so spaces and non-Latin letters work. */
 function sheetRange(sheetName: string, range: string): string {
 	return `'${sheetName.replace(/'/g, "''")}'!${range}`;
 }
 
-/** Читает все строки с контактами (без строки заголовков). */
+/** Reads all contact rows (without the header row). */
 export async function readContactRows(cfg: SheetConfig): Promise<string[][]> {
 	const token = await getAccessToken(cfg);
 	const range = encodeURIComponent(sheetRange(cfg.sheetName, `A2:${LAST_COLUMN}`));
@@ -96,8 +96,8 @@ export async function readContactRows(cfg: SheetConfig): Promise<string[][]> {
 }
 
 /**
- * Добавляет одну строку в конец листа.
- * RAW = значения пишутся как простой текст: таблица НИКОГДА не выполнит их как формулу.
+ * Appends one row at the end of the tab.
+ * RAW = values are written as plain text: the sheet NEVER executes them as a formula.
  */
 export async function appendContactRow(cfg: SheetConfig, row: string[]): Promise<void> {
 	const token = await getAccessToken(cfg);
@@ -116,14 +116,14 @@ export async function appendContactRow(cfg: SheetConfig, row: string[]): Promise
 	}
 }
 
-/** Переводит частые ошибки Google на понятный язык. */
+/** Turns common Google errors into plain language. */
 function explainSheetsError(status: number, cfg: SheetConfig, body: string): string {
 	if (status === 403) {
-		return `Нет доступа к таблице. Откройте таблицу → «Настройки доступа» и добавьте ${cfg.clientEmail} как редактора.`;
+		return `No access to the sheet. Open the sheet → Share and add ${cfg.clientEmail} as an Editor.`;
 	}
-	if (status === 404) return "Таблица не найдена. Проверьте SPREADSHEET_ID.";
+	if (status === 404) return "Sheet not found. Check SPREADSHEET_ID.";
 	if (status === 400 && body.includes("Unable to parse range")) {
-		return `В таблице нет листа «${cfg.sheetName}». Проверьте название вкладки внизу таблицы.`;
+		return `The sheet has no tab named "${cfg.sheetName}". Check the tab name at the bottom of the sheet.`;
 	}
-	return `Ошибка Google Таблиц (код ${status}): ${body.slice(0, 300)}`;
+	return `Google Sheets error (code ${status}): ${body.slice(0, 300)}`;
 }

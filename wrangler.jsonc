@@ -1,25 +1,25 @@
 /**
- * Настройки Cloudflare. Здесь НЕТ секретов.
- * Секреты (ключ Google, ID таблицы) задаются отдельно:
- *  - на компьютере: в файле .dev.vars (он не попадает в git);
- *  - на Cloudflare: командой `npx wrangler secret put ...` (шаг 4).
+ * Cloudflare settings. There are NO secrets here.
+ * Secrets (Google keys, sheet ID, allowed emails) are set separately:
+ *  - on your computer: in the .dev.vars file (never committed to git);
+ *  - on Cloudflare: with `npx wrangler secret put ...` or `npx wrangler secret bulk`.
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "sheets-crm-mcp",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-07-02",
-	// global_fetch_strictly_public: сервер ходит только в публичный интернет (нужно для входа).
+	// global_fetch_strictly_public: the server only calls the public internet (needed for sign-in).
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-	// Хранилище пропусков для входа через Google.
+	// Storage for Google sign-in passes.
 	"kv_namespaces": [{ "binding": "OAUTH_KV" }],
 	"vars": {
-		// Название листа (вкладки внизу таблицы), где лежат контакты.
-		"SHEET_NAME": "Контакты",
-		// Адрес сервера в интернете. На компьютере его заменяет PUBLIC_URL из .dev.vars.
+		// Name of the tab (at the bottom of the sheet) that holds the contacts.
+		"SHEET_NAME": "Contacts",
+		// The server's internet address. On your computer, PUBLIC_URL from .dev.vars replaces it.
 		"PUBLIC_URL": "https://sheets-crm-mcp.pavel-automation.workers.dev"
 	},
-	// Один адрес: https://sheets-crm-mcp.pavel-automation.workers.dev. Предварительные адреса версий не нужны.
+	// One address only: https://sheets-crm-mcp.pavel-automation.workers.dev. No per-version preview URLs.
 	"workers_dev": true,
 	"preview_urls": false,
 	"observability": {

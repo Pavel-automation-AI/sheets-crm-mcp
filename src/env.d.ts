@@ -1,25 +1,25 @@
-// Какие настройки сервер получает от Cloudflare (или из .dev.vars на компьютере).
+// Settings the server receives from Cloudflare (or from .dev.vars on your own computer).
 declare namespace Cloudflare {
 	interface Env {
-		/** Весь JSON-ключ служебного аккаунта Google одной строкой. Секрет. */
+		/** The whole Google service account JSON key on one line. Secret. */
 		GOOGLE_SERVICE_ACCOUNT_KEY: string;
-		/** ID таблицы: часть адреса между /d/ и /edit. Секрет. */
+		/** Sheet ID: the part of the address between /d/ and /edit. Secret. */
 		SPREADSHEET_ID: string;
-		/** Название листа с контактами. */
+		/** Name of the tab with contacts. */
 		SHEET_NAME: string;
 
-		/** Адрес сервера без «/» в конце: http://localhost:8787 или адрес на Cloudflare. */
+		/** Server address without a trailing "/": http://localhost:8787 or the Cloudflare address. */
 		PUBLIC_URL: string;
-		/** «Вход через Google»: Client ID из Google Cloud. Секрет. */
+		/** "Sign in with Google": Client ID from Google Cloud. Secret. */
 		GOOGLE_OAUTH_CLIENT_ID: string;
-		/** «Вход через Google»: Client secret из Google Cloud. Секрет. */
+		/** "Sign in with Google": Client secret from Google Cloud. Secret. */
 		GOOGLE_OAUTH_CLIENT_SECRET: string;
-		/** Кому можно входить: адреса Google через запятую. Секрет. */
+		/** Who may sign in: Google addresses separated by commas. Secret. */
 		ALLOWED_EMAILS: string;
 
-		/** Хранилище пропусков (KV). */
+		/** Storage for passes (KV). */
 		OAUTH_KV: KVNamespace;
-		/** Помощники входа, их добавляет OAuthProvider. */
+		/** Sign-in helpers, added by OAuthProvider. */
 		OAUTH_PROVIDER: import("@cloudflare/workers-oauth-provider").OAuthHelpers;
 	}
 }

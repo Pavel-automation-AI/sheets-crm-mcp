@@ -2,7 +2,7 @@
 	"name": "sheets-crm-mcp",
 	"version": "0.1.0",
 	"private": true,
-	"description": "MCP-сервер для claude.ai: Google Таблица как простая CRM",
+	"description": "MCP server for claude.ai: a Google Sheet as a simple CRM",
 	"scripts": {
 		"dev": "wrangler dev",
 		"setup-local": "node scripts/make-dev-vars.mjs",

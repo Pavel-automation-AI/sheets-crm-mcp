@@ -1,4 +1,4 @@
-// Логика CRM без обращения к интернету: её легко проверять автотестами.
+// CRM logic with no network access, so it is easy to cover with automated tests.
 
 export interface Contact {
 	name: string;
@@ -11,7 +11,7 @@ export interface Contact {
 
 export const MAX_RESULTS = 20;
 
-/** Строка таблицы → контакт. Порядок колонок: A..F. */
+/** Sheet row → contact. Column order: A..F. */
 export function rowToContact(row: string[]): Contact {
 	const cell = (i: number) => (row[i] ?? "").toString().trim();
 	return {
@@ -24,14 +24,14 @@ export function rowToContact(row: string[]): Contact {
 	};
 }
 
-/** Приводит текст к одному виду: маленькие буквы, «ё» = «е», без лишних пробелов. */
+/** Normalizes text: lower case, Cyrillic «ё» = «е», no extra whitespace. */
 export function normalize(text: string): string {
 	return text.toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
 }
 
-// ---------- Добавление контакта: проверки ----------
+// ---------- Adding a contact: checks ----------
 
-/** Что присылает claude.ai, когда просит добавить контакт. */
+/** What claude.ai sends when it asks to add a contact. */
 export interface NewContactInput {
 	name: string;
 	email?: string;
@@ -43,28 +43,28 @@ export interface NewContactInput {
 export const LIMITS = { name: 100, email: 254, phone: 30, company: 100, note: 1000 } as const;
 
 const FIELD_NAMES: Record<keyof NewContactInput, string> = {
-	name: "Имя",
+	name: "Name",
 	email: "Email",
-	phone: "Телефон",
-	company: "Компания",
-	note: "Заметка",
+	phone: "Phone",
+	company: "Company",
+	note: "Note",
 };
 
-// Простая и строгая проверка: что-то@что-то.домен, без пробелов.
+// Simple and strict: something@something.domain, no spaces.
 const EMAIL_RE = /^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 
-// Телефон: только цифры, пробелы, скобки, дефисы и «+» в самом начале.
+// Phone: digits, spaces, brackets, hyphens only, and a "+" at the very start.
 const PHONE_RE = /^\+?[0-9 ()-]+$/;
 
 /**
- * «Формула-ловушка»: текст, который таблица (или Excel после выгрузки в CSV)
- * может принять за формулу и выполнить. Такие значения не принимаем.
+ * "Formula trap": text that Google Sheets (or Excel, after a CSV export)
+ * could treat as a formula and execute. Such values are rejected.
  */
 export function looksLikeFormula(value: string): boolean {
 	return /^[=+\-@\t\r]/.test(value);
 }
 
-/** Убирает лишние пробелы; переносы строк и табуляции в однострочных полях заменяет пробелом. */
+/** Trims extra whitespace; line breaks and tabs in single-line fields become spaces. */
 function cleanLine(value: string | undefined): string {
 	return (value ?? "").replace(/[\s\u0000-\u001f\u007f]+/g, " ").trim();
 }
@@ -76,7 +76,7 @@ function cleanNote(value: string | undefined): string {
 		.trim();
 }
 
-/** Сравниваем email без учёта регистра и пробелов. */
+/** Emails are compared ignoring case and surrounding spaces. */
 export function normalizeEmail(email: string): string {
 	return email.trim().toLowerCase();
 }
@@ -85,7 +85,7 @@ export type ValidationResult =
 	| { ok: true; contact: Omit<Contact, "createdAt"> }
 	| { ok: false; errors: string[] };
 
-/** Проверяет новый контакт. Возвращает либо чистые данные, либо список понятных ошибок. */
+/** Validates a new contact. Returns either clean data or a list of readable errors. */
 export function validateNewContact(input: NewContactInput): ValidationResult {
 	const errors: string[] = [];
 	const c = {
@@ -96,55 +96,55 @@ export function validateNewContact(input: NewContactInput): ValidationResult {
 		note: cleanNote(input.note),
 	};
 
-	if (!c.name) errors.push("Имя обязательно.");
-	if (!c.email && !c.phone) errors.push("Нужен хотя бы email или телефон.");
+	if (!c.name) errors.push("Name is required.");
+	if (!c.email && !c.phone) errors.push("An email or a phone number is required.");
 
 	for (const key of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
 		if (c[key].length > LIMITS[key]) {
-			errors.push(`${FIELD_NAMES[key]}: слишком длинно (максимум ${LIMITS[key]} символов).`);
+			errors.push(`${FIELD_NAMES[key]}: too long (${LIMITS[key]} characters max).`);
 		}
 	}
 
 	for (const key of ["name", "email", "company", "note"] as const) {
 		if (c[key] && looksLikeFormula(c[key])) {
-			errors.push(`${FIELD_NAMES[key]}: не может начинаться с символов = + - @ (таблица примет это за формулу).`);
+			errors.push(`${FIELD_NAMES[key]}: must not start with = + - @ (the sheet would treat it as a formula).`);
 		}
 	}
 
 	if (c.email && !EMAIL_RE.test(c.email)) {
-		errors.push(`Email «${c.email}» записан неправильно. Пример: ivan@company.com`);
+		errors.push(`Email "${c.email}" is not valid. Example: john@company.com`);
 	}
 
 	if (c.phone) {
 		const digits = c.phone.replace(/\D/g, "").length;
 		if (!PHONE_RE.test(c.phone)) {
-			errors.push("Телефон: можно только цифры, пробелы, скобки, дефисы и «+» в начале.");
+			errors.push('Phone: only digits, spaces, brackets, hyphens and a leading "+" are allowed.');
 		} else if (digits < 5 || digits > 15) {
-			errors.push("Телефон: должно быть от 5 до 15 цифр.");
+			errors.push("Phone: must have 5 to 15 digits.");
 		}
 	}
 
 	return errors.length ? { ok: false, errors } : { ok: true, contact: c };
 }
 
-/** Ищет контакт с таким же email среди строк таблицы. */
+/** Finds a contact with the same email among the sheet rows. */
 export function findByEmail(rows: string[][], email: string): Contact | undefined {
 	const target = normalizeEmail(email);
 	if (!target) return undefined;
 	return rows.map(rowToContact).find((c) => normalizeEmail(c.email) === target);
 }
 
-/** Контакт → строка таблицы в порядке колонок A..F. */
+/** Contact → sheet row, in column order A..F. */
 export function contactToRow(c: Contact): string[] {
 	return [c.name, c.email, c.phone, c.company, c.note, c.createdAt];
 }
 
-/** Дата добавления в понятном виде: 2026-12-17 14:05 UTC. */
+/** Human-readable date added: 2026-12-17 14:05 UTC. */
 export function formatCreatedAt(date: Date): string {
 	return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
-/** Ищет часть текста в имени, email или компании. */
+/** Searches for part of the text in the name, email or company. */
 export function searchContacts(
 	rows: string[][],
 	query: string,
