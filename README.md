@@ -1,98 +1,105 @@
-# Sheets CRM для claude.ai
+# Sheets CRM for claude.ai
 
-MCP-сервер, который превращает Google Таблицу в простую CRM. После подключения в claude.ai
-можно попросить Claude найти контакт или добавить новый — и он сделает это прямо в таблице.
+An MCP server that turns a Google Sheet into a simple CRM. Once it is connected in claude.ai,
+you can ask Claude to find a contact or add a new one, and it does so directly in the sheet.
 
-## Что умеет
+## What it does
 
-| Инструмент        | Что делает                                                                     |
+| Tool              | What it does                                                                   |
 | ----------------- | ------------------------------------------------------------------------------ |
-| `search_contacts` | Ищет контакты по части имени, email или названия компании (до 20 результатов). |
-| `add_contact`     | Добавляет контакт новой строкой в конец таблицы.                               |
+| `search_contacts` | Finds contacts by part of the name, email or company name (up to 20 results). |
+| `add_contact`     | Adds a contact as a new row at the end of the sheet.                           |
 
-Изменять и удалять существующие строки сервер **не умеет** — такой функции в нём просто нет.
+The server **cannot** change or delete existing rows: it has no such function at all.
 
-При добавлении контакта сервер проверяет:
+Before adding a contact, the server checks that:
 
-- имя обязательно, и нужен хотя бы email или телефон;
-- такого email ещё нет в таблице (без учёта регистра и пробелов);
-- email и телефон записаны правильно (телефон: цифры, пробелы, скобки, дефисы, «+» в начале — например `+1 210 555 0101`);
-- значение не начинается с `=`, `+`, `-`, `@` — такую «формулу-ловушку» таблица или Excel могли бы выполнить.
-  Кроме того, всё записывается как простой текст, поэтому формулы не выполняются в любом случае.
+- a name is given, plus at least an email or a phone number;
+- the email is not already in the sheet (ignoring case and spaces);
+- the email and phone number are well-formed (phone: digits, spaces, brackets, hyphens and a
+  leading `+`, for example `+1 210 555 0101`);
+- no value starts with `=`, `+`, `-` or `@` — a "formula trap" that Google Sheets or Excel could
+  execute. On top of that, every value is written as plain text, so formulas never run anyway.
 
-## Таблица
+## The sheet
 
-Лист (вкладка) называется **«Контакты»**. Первая строка — заголовки, данные со второй строки:
+The tab is called **«Контакты»** by default (change it with `SHEET_NAME`, see "Settings").
+Row 1 holds the headers; data starts at row 2:
 
-| A   | B     | C       | D        | E       | F               |
-| --- | ----- | ------- | -------- | ------- | --------------- |
-| Имя | Email | Телефон | Компания | Заметка | Дата добавления |
+| A    | B     | C     | D       | E    | F          |
+| ---- | ----- | ----- | ------- | ---- | ---------- |
+| Name | Email | Phone | Company | Note | Date added |
 
-Таблицу нужно открыть для служебного аккаунта («робота») с ролью **«Редактор»**:
-«Настройки доступа» → добавить адрес робота вида `…@….iam.gserviceaccount.com`.
+Share the sheet with the service account (the "robot") as an **Editor**:
+Share → add the robot's address, which looks like `…@….iam.gserviceaccount.com`.
 
-## Кто может войти
+## Who can sign in
 
-Подключиться к CRM может только человек, который вошёл через Google с почтой из списка
-`ALLOWED_EMAILS`. Почта проверяется и при входе, и при каждом запросе: если убрать адрес из
-списка, доступ пропадает сразу, даже у уже подключённого claude.ai.
+Only people who sign in with Google using an address listed in `ALLOWED_EMAILS` can connect
+to the CRM. The address is checked both at sign-in and on every request: remove an address from
+the list and access stops immediately, even for a claude.ai that is already connected.
 
-## Как долго работает подключение
+## How long a connection lasts
 
-**Ограничение Google «7 дней в тестовом режиме» на работу коннектора не влияет.**
-Google в тестовом режиме ограничивает 7 днями только свои долгоживущие ключи (refresh token),
-которые приложение получает, чтобы постоянно работать с Google от имени человека.
-Наш сервер таких ключей не просит и не хранит: Google нужен ему один раз — в момент входа,
-чтобы узнать почту человека. Дальше сервер выдаёт claude.ai **свой собственный** пропуск.
+**Google's 7-day limit for apps in "Testing" mode does not affect the connector.**
+In Testing mode, Google limits to 7 days only its own long-lived keys (refresh tokens), which an
+app gets in order to keep working with Google on a person's behalf. This server neither requests
+nor stores such keys: it needs Google only once, at sign-in, to learn the person's email address.
+After that, the server gives claude.ai **its own** pass.
 
-Тестовый режим Google значит только одно: войти могут лишь люди из списка
-«Test users» в Google Cloud (до 100 человек). Нового сотрудника нужно добавить и туда,
-и в `ALLOWED_EMAILS`.
+Testing mode only means that just the people listed under "Test users" in Google Cloud can sign
+in (up to 100). To give a new team member access, add them both there and to `ALLOWED_EMAILS`.
 
-Пропуск нашего сервера:
+The server's pass:
 
-| Что                   | Сколько живёт                       | Что происходит потом                                             |
-| --------------------- | ----------------------------------- | ---------------------------------------------------------------- |
-| Пропуск на запросы    | 1 час                               | claude.ai сам незаметно продлевает его — ничего делать не нужно. |
-| Сам вход (разрешение) | 30 дней **с последнего продления**  | Пока коннектором пользуются, вход живёт бессрочно.               |
+| What                    | Lifetime                            | What happens next                                         |
+| ----------------------- | ----------------------------------- | --------------------------------------------------------- |
+| Request pass            | 1 hour                              | claude.ai renews it silently — nothing to do.             |
+| Sign-in (authorization) | 30 days **from the last renewal**   | As long as the connector is in use, it never expires.     |
 
-Каждое продление сдвигает срок входа ещё на 30 дней вперёд. Подключаться заново нужно, только
-если коннектором **не пользовались 30 дней подряд**: Настройки → Connectors → наш коннектор →
-**Connect**. Откроется та же страница «Разрешить доступ к CRM?» и вход через Google — это
-занимает полминуты. Данные в таблице при этом никак не затрагиваются.
+Every renewal pushes the sign-in expiry another 30 days ahead. You only need to reconnect if the
+connector **has not been used for 30 days in a row**: Settings → Connectors → this connector →
+**Connect**. The same "Allow access to the CRM?" page and Google sign-in appear; it takes half a
+minute. The data in the sheet is not affected.
 
-### Как закрыть доступ человеку
+### How to revoke someone's access
 
-Уберите его почту из `ALLOWED_EMAILS` (см. «Настройки»). После этого:
+Remove their address from `ALLOWED_EMAILS` (see "Settings"). Then:
 
-1. **Сразу** — сервер отклоняет все его запросы: почта сверяется со списком при каждом запросе.
-2. **При следующем продлении** (не позже чем через час) — сервер снова сверяет почту, видит, что
-   её нет в списке, и **отзывает вход целиком**. Даже если потом вернуть почту в список, старое
-   подключение не оживёт — человеку нужно будет войти заново.
+1. **Immediately**, the server rejects all of their requests, because the address is checked on every request.
+2. **At the next renewal** (within an hour at most), the server checks the address again, sees
+   that it is no longer listed, and **revokes the sign-in completely**. Even if the address is put
+   back on the list later, the old connection will not come back: the person has to sign in again.
 
-Оба правила проверяются автотестами (`test/renewal.test.ts` — на настоящей библиотеке входа).
+Both rules are covered by automated tests (`test/renewal.test.ts`, which runs against the real
+sign-in library).
 
-## Настройки
+## Settings
 
-Секреты хранятся **только** в Cloudflare (и в файле `.dev.vars` для проверки на своём компьютере).
-В коде и в git их нет.
+Secrets live **only** in Cloudflare (and in the `.dev.vars` file for testing on your own computer).
+They are not in the code or in git.
 
-| Название                     | Что это                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------- |
-| `GOOGLE_SERVICE_ACCOUNT_KEY` | JSON-ключ служебного аккаунта Google («робота»), одной строкой.          |
-| `SPREADSHEET_ID`             | ID таблицы — часть адреса между `/d/` и `/edit`.                        |
-| `GOOGLE_OAUTH_CLIENT_ID`     | «Вход через Google»: Client ID из Google Cloud.                         |
-| `GOOGLE_OAUTH_CLIENT_SECRET` | «Вход через Google»: Client secret из Google Cloud.                     |
-| `ALLOWED_EMAILS`             | Кому можно входить: адреса Google через запятую.                        |
-| `PUBLIC_URL`                 | Адрес сервера без `/` в конце.                                          |
-| `SHEET_NAME`                 | Название листа с контактами (по умолчанию «Контакты»), в `wrangler.jsonc`. |
+| Name                         | What it is                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| `GOOGLE_SERVICE_ACCOUNT_KEY` | The Google service account ("robot") JSON key, on one line. Secret.        |
+| `SPREADSHEET_ID`             | The sheet ID — the part of its address between `/d/` and `/edit`. Secret.  |
+| `GOOGLE_OAUTH_CLIENT_ID`     | "Sign in with Google": the Client ID from Google Cloud. Secret.            |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | "Sign in with Google": the Client secret from Google Cloud. Secret.        |
+| `ALLOWED_EMAILS`             | Who may sign in: Google addresses, separated by commas. Secret.            |
+| `PUBLIC_URL`                 | The server's address, without a trailing `/`. In `wrangler.jsonc`.         |
+| `SHEET_NAME`                 | The name of the tab with contacts (default «Контакты»). In `wrangler.jsonc`. |
 
-## Для разработчика
+Upload the secrets to Cloudflare with `npx wrangler secret put <NAME>` (or `npx wrangler secret bulk`).
+To deploy your own copy, change `PUBLIC_URL` in `wrangler.jsonc` to your server's address, and add
+`<PUBLIC_URL>/callback` to "Authorized redirect URIs" of the OAuth client in Google Cloud.
+
+## For developers
 
 ```sh
 npm install
-npm test             # автотесты (без интернета)
-npm run type-check   # проверка кода
-npm run setup-local -- "путь\к\ключу-робота.json" "ссылка на таблицу"
-npm run dev          # сервер на http://localhost:8787
+npm test             # automated tests (no internet needed)
+npm run type-check   # type check
+npm run setup-local -- "path\to\robot-key.json" "sheet link"
+npm run dev          # server at http://localhost:8787
+npx wrangler deploy  # publish to Cloudflare
 ```
