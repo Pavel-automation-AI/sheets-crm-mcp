@@ -10,6 +10,7 @@
 		"test": "node --test test/*.test.ts"
 	},
 	"dependencies": {
+		"@cloudflare/workers-oauth-provider": "^1.4.2",
 		"@modelcontextprotocol/server": "2.3.1",
 		"agents": "^0.29.0",
 		"jose": "^6.0.0",
@@ -23,5 +24,6 @@
 	"allowScripts": {
 		"workerd@1.20261210.1": true,
 		"esbuild@0.28.2": true
-	}
+	},
+	"type": "module"
 }

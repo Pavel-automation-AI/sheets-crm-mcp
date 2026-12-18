@@ -9,7 +9,10 @@
 	"name": "sheets-crm-mcp",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-07-02",
-	"compatibility_flags": ["nodejs_compat"],
+	// global_fetch_strictly_public: сервер ходит только в публичный интернет (нужно для входа).
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	// Хранилище пропусков для входа через Google.
+	"kv_namespaces": [{ "binding": "OAUTH_KV" }],
 	"vars": {
 		// Название листа (вкладки внизу таблицы), где лежат контакты.
 		"SHEET_NAME": "Контакты"

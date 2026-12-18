@@ -39,13 +39,23 @@ if (resolve(keyPath).startsWith(projectDir)) {
 	console.warn("Внимание: ключ лежит внутри папки проекта. Лучше перенести его, например, в «Документы».");
 }
 
+// Остальные настройки (вход через Google и т.п.) из старого файла сохраняем.
+const devVarsPath = resolve(projectDir, ".dev.vars");
+const kept = existsSync(devVarsPath)
+	? readFileSync(devVarsPath, "utf8")
+			.split(/\r?\n/)
+			.filter((line) => line.trim() && !line.startsWith("#"))
+			.filter((line) => !/^(GOOGLE_SERVICE_ACCOUNT_KEY|SPREADSHEET_ID)=/.test(line))
+	: [];
+
 // Одинарные кавычки: так JSON-ключ сохраняется как есть, без искажений.
 const content =
 	`# Локальные секреты. НЕ отправлять никому и не добавлять в git.\n` +
 	`GOOGLE_SERVICE_ACCOUNT_KEY='${JSON.stringify(key)}'\n` +
-	`SPREADSHEET_ID=${spreadsheetId}\n`;
+	`SPREADSHEET_ID=${spreadsheetId}\n` +
+	kept.map((line) => `${line}\n`).join("");
 
-writeFileSync(resolve(projectDir, ".dev.vars"), content, "utf8");
+writeFileSync(devVarsPath, content, "utf8");
 console.log("\nГотово: создан файл .dev.vars");
 console.log(`Робот: ${key.client_email}`);
 console.log("Не забудьте открыть таблицу → «Настройки доступа» и добавить этот адрес как «Редактор».\n");

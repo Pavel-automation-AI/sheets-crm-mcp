@@ -1,5 +1,5 @@
 // MCP-сервер: то, с чем разговаривает claude.ai.
-// ШАГ 2: поиск и добавление контактов, пока БЕЗ защиты. Запускать только у себя на компьютере.
+// ШАГ 3: поиск и добавление контактов. Вход только через Google и только для адресов из ALLOWED_EMAILS.
 
 import { env } from "cloudflare:workers";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -15,6 +15,9 @@ import {
 	validateNewContact,
 } from "./contacts";
 import { appendContactRow, loadConfig, readContactRows } from "./google";
+import OAuthProvider from "@cloudflare/workers-oauth-provider";
+import { isEmailAllowed, parseAllowedEmails } from "./access";
+import { authHandler, type AuthProps } from "./auth";
 
 function textResult(text: string, isError = false) {
 	return { content: [{ type: "text" as const, text }], isError };
@@ -106,8 +109,33 @@ function createServer() {
 
 const handler = createMcpHandler(createServer);
 
-export default {
+/** Сюда попадают только запросы с действующим пропуском (его проверяет OAuthProvider). */
+const mcpHandler = {
 	fetch(request: Request, env: Env, ctx: ExecutionContext) {
+		// Ещё раз сверяем почту со списком: если человека убрали из ALLOWED_EMAILS,
+		// его старый пропуск сразу перестаёт работать.
+		const props = (ctx as ExecutionContext & { props?: Partial<AuthProps> }).props;
+		if (!isEmailAllowed(props?.email, parseAllowedEmails(env.ALLOWED_EMAILS))) {
+			return new Response("Доступ к CRM запрещён", { status: 403 });
+		}
 		return handler(request, env, ctx);
 	},
-} satisfies ExportedHandler<Env>;
+};
+
+if (!env.PUBLIC_URL) throw new Error("Не задана настройка PUBLIC_URL (адрес сервера, например http://localhost:8787)");
+const base = env.PUBLIC_URL.replace(/\/+$/, "");
+
+export default new OAuthProvider<Env>({
+	apiRoute: "/mcp",
+	apiHandler: mcpHandler,
+	defaultHandler: authHandler,
+	authorizeEndpoint: "/authorize",
+	tokenEndpoint: "/token",
+	clientRegistrationEndpoint: "/register",
+	clientIdMetadataDocumentEnabled: true,
+	resourceMetadata: {
+		resource: `${base}/mcp`,
+		authorization_servers: [base],
+		resource_name: "Sheets CRM",
+	},
+});

@@ -7,6 +7,20 @@ declare namespace Cloudflare {
 		SPREADSHEET_ID: string;
 		/** Название листа с контактами. */
 		SHEET_NAME: string;
+
+		/** Адрес сервера без «/» в конце: http://localhost:8787 или адрес на Cloudflare. */
+		PUBLIC_URL: string;
+		/** «Вход через Google»: Client ID из Google Cloud. Секрет. */
+		GOOGLE_OAUTH_CLIENT_ID: string;
+		/** «Вход через Google»: Client secret из Google Cloud. Секрет. */
+		GOOGLE_OAUTH_CLIENT_SECRET: string;
+		/** Кому можно входить: адреса Google через запятую. Секрет. */
+		ALLOWED_EMAILS: string;
+
+		/** Хранилище пропусков (KV). */
+		OAUTH_KV: KVNamespace;
+		/** Помощники входа, их добавляет OAuthProvider. */
+		OAUTH_PROVIDER: import("@cloudflare/workers-oauth-provider").OAuthHelpers;
 	}
 }
 
