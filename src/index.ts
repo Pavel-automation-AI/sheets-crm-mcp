@@ -18,6 +18,7 @@ import { appendContactRow, loadConfig, readContactRows } from "./google";
 import OAuthProvider from "@cloudflare/workers-oauth-provider";
 import { isEmailAllowed, parseAllowedEmails } from "./access";
 import { authHandler, type AuthProps } from "./auth";
+import { providerOptions } from "./oauth-config";
 
 function textResult(text: string, isError = false) {
 	return { content: [{ type: "text" as const, text }], isError };
@@ -125,17 +126,4 @@ const mcpHandler = {
 if (!env.PUBLIC_URL) throw new Error("Не задана настройка PUBLIC_URL (адрес сервера, например http://localhost:8787)");
 const base = env.PUBLIC_URL.replace(/\/+$/, "");
 
-export default new OAuthProvider<Env>({
-	apiRoute: "/mcp",
-	apiHandler: mcpHandler,
-	defaultHandler: authHandler,
-	authorizeEndpoint: "/authorize",
-	tokenEndpoint: "/token",
-	clientRegistrationEndpoint: "/register",
-	clientIdMetadataDocumentEnabled: true,
-	resourceMetadata: {
-		resource: `${base}/mcp`,
-		authorization_servers: [base],
-		resource_name: "Sheets CRM",
-	},
-});
+export default new OAuthProvider<Env>(providerOptions(base, { apiHandler: mcpHandler, defaultHandler: authHandler }));

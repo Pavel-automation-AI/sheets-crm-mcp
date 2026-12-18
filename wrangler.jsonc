@@ -15,8 +15,13 @@
 	"kv_namespaces": [{ "binding": "OAUTH_KV" }],
 	"vars": {
 		// Название листа (вкладки внизу таблицы), где лежат контакты.
-		"SHEET_NAME": "Контакты"
+		"SHEET_NAME": "Контакты",
+		// Адрес сервера в интернете. На компьютере его заменяет PUBLIC_URL из .dev.vars.
+		"PUBLIC_URL": "https://sheets-crm-mcp.pavel-automation.workers.dev"
 	},
+	// Один адрес: https://sheets-crm-mcp.pavel-automation.workers.dev. Предварительные адреса версий не нужны.
+	"workers_dev": true,
+	"preview_urls": false,
 	"observability": {
 		"enabled": true
 	}

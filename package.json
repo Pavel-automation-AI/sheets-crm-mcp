@@ -7,7 +7,7 @@
 		"dev": "wrangler dev",
 		"setup-local": "node scripts/make-dev-vars.mjs",
 		"type-check": "tsc --noEmit",
-		"test": "node --test test/*.test.ts"
+		"test": "node --import ./test/setup.mjs --test test/*.test.ts"
 	},
 	"dependencies": {
 		"@cloudflare/workers-oauth-provider": "^1.4.2",
